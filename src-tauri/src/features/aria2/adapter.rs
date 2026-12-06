@@ -140,6 +140,10 @@ fn build_argv(intent: &Aria2Intent, ctx: &Aria2Ctx) -> Vec<String> {
         "--follow-metalink=false".into(),
         // 取消即杀进程树，aria2 来不及保存进度；默认 60 秒才落盘一次控制文件
         "--auto-save-interval=1".into(),
+        // aria2 默认 50K：总速超过即停止补充 peer，--bt-max-peers 形同虚设
+        "--bt-request-peer-speed-limit=10M".into(),
+        // prealloc 在 Windows/macOS 上逐字节写零，大文件开始前长时间 0 速
+        "--file-allocation=falloc".into(),
     ];
 
     let mut push_value = |flag: &str, value: &str| {
@@ -182,7 +186,14 @@ fn build_argv(intent: &Aria2Intent, ctx: &Aria2Ctx) -> Vec<String> {
     } else {
         argv.extend(["--seed-time".into(), "0".into()]);
     }
-    if !intent.dht {
+    if intent.dht {
+        // aria2 无内置 DHT 引导节点，dht.dat 缺失时路由表为空；IPv6 DHT 默认关闭
+        argv.extend([
+            "--enable-dht6=true".into(),
+            "--dht-entry-point=dht.transmissionbt.com:6881".into(),
+            "--dht-entry-point6=dht.libtorrent.org:25401".into(),
+        ]);
+    } else {
         argv.push("--enable-dht=false".into());
         argv.push("--enable-dht6=false".into());
     }
@@ -409,6 +420,15 @@ mod tests {
         assert_eq!(find("--split"), "16");
         assert_eq!(find("--max-connection-per-server"), "16");
         assert_eq!(find("--bt-max-peers"), "200");
+        for flag in [
+            "--bt-request-peer-speed-limit=10M",
+            "--file-allocation=falloc",
+            "--enable-dht6=true",
+            "--dht-entry-point=dht.transmissionbt.com:6881",
+            "--dht-entry-point6=dht.libtorrent.org:25401",
+        ] {
+            assert!(argv.contains(&flag.to_string()), "{flag}");
+        }
         assert!(!argv.contains(&"--seed-ratio".to_string()));
         assert_eq!(
             find("--bt-tracker"),
@@ -482,6 +502,7 @@ mod tests {
             assert!(!argv.contains(&"--seed-ratio".into()));
             assert!(argv.contains(&"--enable-dht=false".into()));
             assert!(argv.contains(&"--enable-dht6=false".into()));
+            assert!(!argv.iter().any(|a| a.starts_with("--dht-entry-point")));
             assert!(argv.contains(&"--enable-peer-exchange=false".into()));
             assert!(!argv.contains(&"--bt-tracker".into()));
         }
