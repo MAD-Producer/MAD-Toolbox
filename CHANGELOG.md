@@ -2,6 +2,13 @@
 
 All notable changes to MAD Toolbox are documented here.
 
+## 3.2.1
+
+- fix: 任务卡片中的失败日志遇到长链接时自动换行，卡片不再被撑出边界
+- perf: aria2 BT 下载提高 peer 请求速度阈值，让 BT peer 上限真正生效，更快连上更多 peer
+- perf: 开启 DHT 时同时启用 IPv6 DHT，并内置 IPv4/IPv6 DHT 引导节点，首次使用也能发现 peer
+- perf: aria2 文件预分配改用 falloc，Windows/macOS 下载大文件前不再长时间写零等待
+
 ## 3.2.0
 
 - feat: 公共 tracker 改用 Adysec 列表直连，保留 24 小时本地缓存与获取失败时的缓存回退
